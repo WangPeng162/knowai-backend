@@ -312,6 +312,56 @@
   - **先理解框架的分层设计，再动手**——"换芯不动壳"，改动量比预想小得多（3 个方法 + 1 行 builder）。
   - **"状态外置"**是分布式系统的基本手法：把状态从进程内存搬到共享存储，服务才能水平扩展。
 
+### 30. 加一个大依赖，先把它的"家底"查清楚（PDFBox 版本冲突）
+
+- **场景**：为支持多格式解析，引入 `langchain4j-document-parser-apache-tika:1.18.1-beta28`。
+- **差点踩的坑**：Tika 3.2.3 依赖 **PDFBox 3.0.5**，而项目直接依赖 **PDFBox 2.0.29**（`PdfParser` 用的 `PDDocument.load` 在 3.x 已改为 `Loader.loadPDF`）。
+- **为什么危险**：Maven 按"最近路径优先"仲裁 → 直接依赖 2.0.29 胜出 → Tika 的 PDF 模块拿着 2.0.29 的 jar 按 3.x API 调用 → **编译期不报错，运行时 `NoSuchMethodError`**。
+- **解决**：排除 Tika 的 PDF 模块，而不是升级 PDFBox：
+  ```xml
+  <exclusions>
+    <exclusion>
+      <groupId>org.apache.tika</groupId>
+      <artifactId>tika-parser-pdf-module</artifactId>
+    </exclusion>
+    <exclusion>
+      <groupId>org.apache.pdfbox</groupId>
+      <artifactId>pdfbox</artifactId>
+    </exclusion>
+  </exclusions>
+  ```
+  PDF 本来就由原生 `PdfParser` 处理，Tika 不需要具备 PDF 能力 —— **排除比升级安全**（升级会动到已有解析基线和评估数据）。
+- **验证**（必做）：`mvn dependency:tree | grep -i pdfbox` → 只有 `2.0.29`，且 `tika-parser-pdf-module` 不在树里。
+- **教训**：
+  - 引入大依赖前**先看传递依赖**（Tika 带进 **49 个直接依赖、约 100MB**，"加个依赖"是有体积成本的）。
+  - **版本冲突不在编译期暴露**，往往在你用到某个冷门格式的运行时才炸。
+  - 两个模块能力重叠时，**"排除"通常比"升级"更安全**。
+
+### 31. PDF 的"页"是数据，Word 的"页"是渲染结果
+
+- **背景**：设计多格式解析时，第一反应是"全部交给 Tika，代码最统一"。实测后发现不行。
+- **关键差异**：
+  - **PDF**：页是**文件结构**——每页是独立 page object，尺寸与坐标已固定，换阅读器/换电脑都不变。
+  - **Word**：页是**渲染结果**——取决于字体、页边距、纸张大小，换台电脑页数可能就变了。文件里只有手动分页符和 `lastRenderedPageBreak`（可过期的提示）。
+- **Tika 的实际行为**（读源码确认）：
+  - `ApacheTikaDocumentParser.parse()` 返回**整篇纯文本**，没有页边界；
+  - `WordExtractor.java` 里**没有任何 page / pageBreak 处理**；`ExcelExtractor` 的 `div class="page"` 是 **sheet**，不是打印页。
+- **决策**：PDF 保留原生 `PdfParser` 逐页解析（页码从解析一路存到 `knowledge_chunk.page_number` → Qdrant metadata → `ReferenceVO`，共 6 层链路）；非 PDF 格式统一 `pageNumber=1`。
+- **教训**：
+  - **"能解析" ≠ "输出形状能直接喂给下游"**。选型看的是数据契约，不是功能清单。
+  - 一个字段看着是展示细节，实际可能是主链路的定位依据 —— **改解析层前先把它追到底**。
+  - 遇到反直觉的结论，**去读源码**。这次是靠 `WordExtractor` 里"一行 page 都没有"确认的。
+
+### 32. 文档里的每条指令都要实测（演示账号登录失败）
+
+- **现象**：README 写着演示账号 `demo / demo123456`，实际密码是 `123456` —— **面试官点开链接第一步就登录失败**。
+- **根因**：README 是凭记忆写的；自己平时用自己的账号，**永远不会走到"按 README 登录"这条路径**。
+- **修复**：先用 `/auth/login` 接口实测（拿到 token 才算通过），再改文档。
+- **教训**：
+  - **文档里的可执行内容（账号、命令、路径）必须真的跑一遍**。
+  - **"陌生人视角"是唯一能发现这类问题的方法**：从 GitHub 首页 → README → 点链接 → 登录 → 上传 → 提问，完整走一遍。
+  - 自己搭的系统会"掩盖"入口问题，因为你早就绕过了它。
+
 ---
 
 ## 五、一句话总结
