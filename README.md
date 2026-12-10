@@ -2,7 +2,7 @@
 
 > 上传你的文档，用自然语言提问，AI 基于你的知识库回答，并给出**可溯源的引用**。
 
-**🔗 在线体验：<http://8.163.104.227:8000>** ｜ 演示账号：`demo` / `demo123456`
+**🔗 在线体验：<http://8.163.104.227:8000>** ｜ 演示账号：`demo` / `123456`
 （注册采用邀请码制，如需邀请码可联系我；演示环境 API 额度有限，请勿压测）
 
 一个从 0 到 1 实现的检索增强生成（RAG）后端系统：**Java 17 + Spring Boot + LangChain4j + 通义千问 + Qdrant**，
@@ -109,7 +109,7 @@ npm run dev                     # http://localhost:5173（Vite 已配置 /api �
 
 ```bash
 TOKEN=$(curl -s -X POST localhost:8080/auth/login -H 'Content-Type: application/json' \
-  -d '{"username":"demo","password":"demo123"}' | jq -r .data.token)
+  -d '{"username":"demo","password":"123456"}' | jq -r .data.token)
 
 # 建库 → 上传 → 解析
 curl -X POST localhost:8080/knowledge -H "Authorization: Bearer $TOKEN" \
