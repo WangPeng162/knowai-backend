@@ -35,7 +35,8 @@
       <div v-if="currentKbId" class="doc-section">
         <div class="doc-header">
           <span>文档</span>
-          <el-upload :show-file-list="false" :before-upload="handleUpload" accept=".pdf,.txt">
+          <el-upload :show-file-list="false" :before-upload="handleUpload"
+                     accept=".pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.rtf,.odt,.ods,.odp,.md,.csv,.json,.xml,.html,.htm,.log,.yaml,.yml">
             <el-button size="small" type="success">上传</el-button>
           </el-upload>
         </div>

@@ -8,6 +8,7 @@ import com.knowai.knowaibackend.entity.KnowledgeDocument;
 import com.knowai.knowaibackend.exception.BusinessException;
 import com.knowai.knowaibackend.mapper.KnowledgeDocumentMapper;
 import com.knowai.knowaibackend.mapper.KnowledgeMapper;
+import com.knowai.knowaibackend.parser.FileTypeSupport;
 import com.knowai.knowaibackend.service.DocumentParseService;
 import com.knowai.knowaibackend.service.KnowledgeDocumentService;
 import com.knowai.knowaibackend.service.KnowledgeService;
@@ -61,6 +62,23 @@ public class KnowledgeDocumentServiceImpl extends ServiceImpl<KnowledgeDocumentM
         long size = file.getSize();
         String type = file.getContentType();
 
+        //3.1 提取后缀并统一小写（.PDF 与 .pdf 应视为同一格式）
+        String fileType = null;
+        if (name != null && name.contains(".")) {
+            fileType = name.substring(name.lastIndexOf(".") + 1).toLowerCase().trim();
+        }
+
+        //3.2 上传前就拦截不支持的格式：不占用 OSS 存储，也不会在解析阶段白白消耗向量化额度
+        if (!FileTypeSupport.isSupported(fileType)) {
+            throw new BusinessException("暂不支持 ." + (fileType == null ? "" : fileType)
+                    + " 格式，目前支持：" + FileTypeSupport.supportedDescription());
+        }
+
+        //3.3 空文件直接拒绝（后续解析必然失败，且错误信息不友好）
+        if (size <= 0) {
+            throw new BusinessException("文件内容为空，请检查后重新上传");
+        }
+
         //4.上传文件到OSS，获取filePath
         String path;
         try {
@@ -78,11 +96,6 @@ public class KnowledgeDocumentServiceImpl extends ServiceImpl<KnowledgeDocumentM
         knowledgeDocument.setFileSize(size);
         knowledgeDocument.setFilePath(path);
         knowledgeDocument.setMimeType(type);
-        //setfileType
-        String fileType = null;
-        if (name != null && name.contains(".")){
-            fileType = name.substring(name.lastIndexOf(".")+1);
-        }
         knowledgeDocument.setFileSuffix(fileType);
 
         //7.保存数据库

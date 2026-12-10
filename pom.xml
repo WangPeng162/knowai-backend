@@ -176,6 +176,31 @@
 			<version>1.18.1-beta28</version>
 		</dependency>
 
+		<!--
+			多格式文档解析（Office / Markdown / HTML / CSV 等）。
+			只承担 PDF 以外的格式：PDF 仍由 PdfParser（PDFBox 逐页）解析，以保留真实页码。
+
+			必须排除 tika-parser-pdf-module：
+			Tika 3.2.3 依赖 PDFBox 3.0.5，而本项目直接依赖 PDFBox 2.0.29（PdfParser 使用
+			PDDocument.load，3.x 已改为 Loader.loadPDF，API 不兼容）。若不排除，Maven 会把
+			Tika 侧的 pdfbox 也仲裁成 2.0.29，导致 Tika 的 PDF parser 类在加载时 NoSuchMethodError。
+		-->
+		<dependency>
+			<groupId>dev.langchain4j</groupId>
+			<artifactId>langchain4j-document-parser-apache-tika</artifactId>
+			<version>1.18.1-beta28</version>
+			<exclusions>
+				<exclusion>
+					<groupId>org.apache.tika</groupId>
+					<artifactId>tika-parser-pdf-module</artifactId>
+				</exclusion>
+				<exclusion>
+					<groupId>org.apache.pdfbox</groupId>
+					<artifactId>pdfbox</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+
 	</dependencies>
 
 	<build>
